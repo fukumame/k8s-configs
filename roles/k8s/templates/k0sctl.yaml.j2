@@ -20,7 +20,7 @@ spec:
 {% endfor %}
   k0s:
     version: {{ k0s_version }}
-{% if k8s_pod_cidr is defined %}
+{% if k8s_pod_cidr is defined or coredns_on_kube_node_enabled %}
     config:
       apiVersion: k0s.k0sproject.io/v1beta1
       kind: ClusterConfig
@@ -28,8 +28,47 @@ spec:
         name: k0s
       spec:
         network:
+{% if k8s_pod_cidr is defined %}
           podCIDR: {{ k8s_pod_cidr }}
           serviceCIDR: {{ k8s_service_cidr }}
+{% endif %}
+{% if coredns_on_kube_node_enabled %}
+{# CoreDNS of k0s has 2 replicas that must run on different nodes. With one
+   kube_node host, the second one runs on a GPU node, and that node is never
+   empty, so VM Auto Scaler does not stop it. This patch keeps CoreDNS on the
+   kube_node hosts: it requires them, and it only prefers different nodes. #}
+          coreDNS:
+            patches:
+            - target:
+                kind: Deployment
+                name: coredns
+                namespace: kube-system
+              patch:
+                type: StrategicMergePatch
+                content: |
+                  spec:
+                    template:
+                      spec:
+                        affinity:
+                          nodeAffinity:
+                            requiredDuringSchedulingIgnoredDuringExecution:
+                              nodeSelectorTerms:
+                              - matchExpressions:
+                                - key: kubernetes.io/hostname
+                                  operator: In
+                                  values: {{ groups.kube_node | to_json }}
+                          podAntiAffinity:
+                            requiredDuringSchedulingIgnoredDuringExecution: null
+                            preferredDuringSchedulingIgnoredDuringExecution:
+                            - weight: 100
+                              podAffinityTerm:
+                                labelSelector:
+                                  matchExpressions:
+                                  - key: k8s-app
+                                    operator: In
+                                    values: ["kube-dns"]
+                                topologyKey: kubernetes.io/hostname
+{% endif %}
 {% endif %}
   options:
     drain:

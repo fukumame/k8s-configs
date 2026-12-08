@@ -32,6 +32,9 @@ exascaler_enabled: false
 
 # GPU VMs are stopped by VM Auto Scaler and can be suspended (spot VMs).
 gpu_node_taint_enabled: true
+# There is one kube_node host. Without this, the second CoreDNS runs on a GPU
+# VM, and that VM is never stopped.
+coredns_on_kube_node_enabled: true
 
 metallb_enabled: true
 knative_enabled: true
