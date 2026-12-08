@@ -6,3 +6,9 @@
 k0s_version: v1.34.3+k0s.0
 kubectl_version: v1.34.3
 kubectl_checksum: ab60ca5f0fd60c1eb81b52909e67060e3ba0bd27e55a8ac147cbc2172ff14212
+
+# true: run CoreDNS of k0s only on the kube_node hosts (both replicas on one
+# host when there is only one), so that all GPU nodes can be stopped. It adds
+# a patch to the ClusterConfig in k0sctl.yaml. k0sctl writes it to k0s.yaml on
+# the controller, and k0s applies it after a restart of the controller.
+coredns_on_kube_node_enabled: false
